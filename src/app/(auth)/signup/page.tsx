@@ -19,11 +19,13 @@ export default function SignupPage() {
   const [password, setPassword] = useState("");
   const [countryCode, setCountryCode] = useState("US");
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string[] | undefined>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setError(null);
+    setFieldErrors({});
     setIsSubmitting(true);
     try {
       await apiFetch<{ user: SessionUser }>("/auth/signup", {
@@ -33,6 +35,15 @@ export default function SignupPage() {
       router.push("/dashboard");
       router.refresh();
     } catch (err) {
+      if (err instanceof ApiError && err.status === 400) {
+        const issues = err.issues as { fieldErrors?: Record<string, string[]> } | undefined;
+        if (issues?.fieldErrors && Object.keys(issues.fieldErrors).length > 0) {
+          setFieldErrors(issues.fieldErrors);
+          setError("Please fix the highlighted fields.");
+          setIsSubmitting(false);
+          return;
+        }
+      }
       setError(err instanceof ApiError ? err.message : "Something went wrong. Try again.");
       setIsSubmitting(false);
     }
@@ -44,10 +55,10 @@ export default function SignupPage() {
       <p className="mt-1 text-sm text-brand-700/70">Start tracking your carbon footprint today.</p>
 
       <form className="mt-6 flex flex-col gap-4" onSubmit={handleSubmit}>
-        <Field label="Name" htmlFor="name">
+        <Field label="Name" htmlFor="name" error={fieldErrors.name?.[0]}>
           <Input id="name" required value={name} onChange={(e) => setName(e.target.value)} />
         </Field>
-        <Field label="Email" htmlFor="email">
+        <Field label="Email" htmlFor="email" error={fieldErrors.email?.[0]}>
           <Input
             id="email"
             type="email"
@@ -57,7 +68,7 @@ export default function SignupPage() {
             onChange={(e) => setEmail(e.target.value)}
           />
         </Field>
-        <Field label="Password" htmlFor="password">
+        <Field label="Password" htmlFor="password" error={fieldErrors.password?.[0]}>
           <Input
             id="password"
             type="password"
@@ -68,7 +79,7 @@ export default function SignupPage() {
             onChange={(e) => setPassword(e.target.value)}
           />
         </Field>
-        <Field label="Country" htmlFor="country">
+        <Field label="Country" htmlFor="country" error={fieldErrors.countryCode?.[0]}>
           <select
             id="country"
             required
